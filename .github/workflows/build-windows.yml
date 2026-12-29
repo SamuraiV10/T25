@@ -1,0 +1,72 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "project.godot"
+      - "export_presets.cfg"
+      - "scripts/**"
+      - "scenes/**"
+      - "assets/**"
+      - "tests/**"
+      - "default_bus_layout.tres"
+      - "icon.svg"
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Export T-25 Simulator for Windows
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Godot 4.8 and Windows export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: "4.8.0"
+          use-dotnet: false
+          include-templates: true
+
+      - name: Run project static checks
+        run: python tests/run_checks.py
+
+      - name: Import project resources
+        run: godot --headless --editor --path . --quit
+
+      - name: Export Windows executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build | Out-Null
+          godot --headless --path . --export-release "Windows Desktop" "build/T25_Simulator.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "build/T25_Simulator.exe")) {
+            throw "Godot did not create build/T25_Simulator.exe"
+          }
+
+      - name: Upload EXE as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: T25-Simulator-Windows
+          path: build/T25_Simulator.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish EXE to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/T25_Simulator.exe
+          generate_release_notes: true
