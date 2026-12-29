@@ -6,6 +6,8 @@ on:
     paths:
       - "project.godot"
       - "export_presets.cfg"
+      - "source-code-bundle.tar.xz"
+      - "assets-bundle.tar.xz"
       - "scripts/**"
       - "scenes/**"
       - "assets/**"
@@ -26,6 +28,14 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Extract project source bundle
+        shell: pwsh
+        run: |
+          tar -xJf source-code-bundle.tar.xz -C .
+          if (Test-Path "assets-bundle.tar.xz") {
+            tar -xJf assets-bundle.tar.xz -C .
+          }
 
       - name: Set up Python
         uses: actions/setup-python@v5
